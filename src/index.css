@@ -1,0 +1,35 @@
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 0;
+  background: #fff;
+  color: #000;
+}
+
+/* ═══════════════ PRINT ═══════════════ */
+@media print {
+  /* Butonları ve AI panelini gizle */
+  .no-print { display: none !important; }
+
+  /* Tek sayfa: A4 yatay */
+  @page {
+    size: A4 landscape;
+    margin: 8mm 10mm;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .print-root {
+    transform-origin: top left;
+  }
+
+  textarea {
+    overflow: hidden !important;
+  }
+}

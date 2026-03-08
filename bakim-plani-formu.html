@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bakım Planı Formu</title>
+  <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      font-family: "Times New Roman", Times, serif;
+      font-size: 15px;
+      line-height: 1.5;
+      margin: 0;
+      padding: 24px 32px;
+      color: #000;
+      background: #fff;
+    }
+
+    /* ── Üst bilgi ── */
+    .form-title {
+      text-align: center;
+      font-size: 20px;
+      font-weight: bold;
+      margin: 0 0 20px;
+      letter-spacing: 1px;
+    }
+
+    .header-grid {
+      display: grid;
+      grid-template-columns: max-content 1fr;
+      column-gap: 8px;
+      row-gap: 6px;
+      margin-bottom: 24px;
+      max-width: 640px;
+    }
+
+    .header-label {
+      font-weight: bold;
+      white-space: nowrap;
+    }
+
+    .header-input {
+      font-family: "Times New Roman", Times, serif;
+      font-size: 15px;
+      border: none;
+      border-bottom: 1px solid #000;
+      outline: none;
+      width: 100%;
+      background: transparent;
+      padding: 0 2px;
+    }
+
+    /* ── Tablo ── */
+    .table-wrapper {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      border: 2px solid #000;
+    }
+
+    /* Başlık satırı */
+    thead tr {
+      border-bottom: 2px solid #000;
+    }
+
+    th {
+      font-family: "Times New Roman", Times, serif;
+      font-weight: bold;
+      font-size: 13px;
+      text-align: center;
+      vertical-align: middle;
+      padding: 8px 6px;
+      /* Sadece dikey çizgiler */
+      border-left: 1px solid #000;
+      border-right: 1px solid #000;
+      border-top: none;
+      border-bottom: none;
+    }
+
+    th:first-child { border-left: none; }
+    th:last-child  { border-right: none; }
+
+    /* Gövde satırları — yatay çizgi YOK */
+    tbody tr {
+      border: none;
+    }
+
+    td {
+      border-left: 1px solid #000;
+      border-right: 1px solid #000;
+      border-top: none;
+      border-bottom: none;
+      padding: 6px 4px;
+      vertical-align: top;
+      position: relative;
+    }
+
+    td:first-child { border-left: none; }
+    td:last-child  { border-right: none; }
+
+    /* ── Textarea ── */
+    .cell-textarea {
+      font-family: "Times New Roman", Times, serif;
+      font-size: 14px;
+      line-height: 1.5;
+      width: 100%;
+      min-height: 80px;
+      border: none;
+      outline: none;
+      background: transparent;
+      resize: none;
+      overflow: hidden;
+      padding: 2px;
+      color: #000;
+    }
+
+    /* ── Sil butonu ── */
+    .delete-col {
+      width: 28px;
+      padding: 0;
+      border-left: none !important;
+      border-right: none !important;
+    }
+
+    .delete-btn {
+      display: none;
+      cursor: pointer;
+      background: transparent;
+      border: none;
+      color: #c00;
+      font-size: 16px;
+      font-weight: bold;
+      padding: 2px 4px;
+      line-height: 1;
+    }
+
+    tr:hover .delete-btn {
+      display: block;
+    }
+
+    /* ── Alt butonlar ── */
+    .actions {
+      margin-top: 16px;
+      display: flex;
+      gap: 10px;
+    }
+
+    .btn {
+      font-family: "Times New Roman", Times, serif;
+      font-size: 14px;
+      padding: 6px 18px;
+      border: 1px solid #000;
+      background: #fff;
+      cursor: pointer;
+    }
+
+    .btn:hover {
+      background: #f0f0f0;
+    }
+
+    @media print {
+      .actions { display: none; }
+      .delete-btn { display: none !important; }
+      body { padding: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useCallback, useRef, useEffect } = React;
+
+    /* ── Auto-grow textarea ── */
+    function AutoTextarea({ value, onChange, placeholder }) {
+      const ref = useRef(null);
+
+      useEffect(() => {
+        const el = ref.current;
+        if (!el) return;
+        el.style.height = "auto";
+        el.style.height = el.scrollHeight + "px";
+      }, [value]);
+
+      return (
+        <textarea
+          ref={ref}
+          className="cell-textarea"
+          value={value}
+          placeholder={placeholder}
+          onChange={(e) => onChange(e.target.value)}
+          rows={1}
+        />
+      );
+    }
+
+    /* ── Başlangıç verileri ── */
+    const COLUMNS = [
+      { key: "semptomlar",    label: "Tanımlayıcı Özellikler (Semptomlar)" },
+      { key: "etiyolojik",   label: "Etiyolojik Faktörler" },
+      { key: "tani",         label: "Hemşirelik Tanısı" },
+      { key: "amac",         label: "Amaç/ Beklenen Birey/Hasta Sonuçları" },
+      { key: "planlar",      label: "Hemşirelik Planları/ Girişimleri" },
+      { key: "degerlendirme",label: "Değerlendirme" },
+    ];
+
+    const makeRow = (data = {}) => ({
+      id: crypto.randomUUID(),
+      semptomlar:     data.semptomlar     ?? "",
+      etiyolojik:    data.etiyolojik    ?? "",
+      tani:          data.tani          ?? "",
+      amac:          data.amac          ?? "",
+      planlar:       data.planlar       ?? "",
+      degerlendirme: data.degerlendirme ?? "",
+    });
+
+    const INITIAL_ROWS = [
+      makeRow({
+        semptomlar:  "- Kendi kendine meme muayenesini nasıl yapacağını bilmiyor",
+        etiyolojik:  "- Bilgi eksikliği",
+        tani:        "- Bilgi eksikliği (kendi kendine meme muayenesi hakkında)",
+        amac:        "- Birey kendi kendine meme muayenesinin önemini ifade eder.",
+        planlar:     "- Meme kanseri ve erken tanının önemi anlatılır.\n- Kendi kendine meme muayenesinin adımları açıklanır.\n- Adımlar broşür ile desteklenir.",
+        degerlendirme: "Tarih:\n- Birey muayene basamaklarını doğru sıraladı.\n- Doğru zamanlamayı ifade etti.",
+      }),
+      makeRow({
+        semptomlar:  "",
+        etiyolojik:  "- Düzenli kontrol alışkanlığının olmaması\n- Yanlış teknik uygulama riski",
+        tani:        "- Sağlığın sürdürülmesinde yetersizlik riski",
+        amac:        "- Muayenenin ne zaman yapılacağını doğru söyler\n- Muayene basamaklarını doğru şekilde uygular\n- Ayda bir düzenli yapacağını ifade eder",
+        planlar:     "- Adet bitiminden 5-7 gün sonra yapılması gerektiği öğretilir.\n- Aynada gözlem\n- Ayakta ve yatarak palpasyon tekniği uygulamalı gösterilir.\n- Şüpheli durumda sağlık kuruluşuna başvurması gerektiği anlatılır.",
+        degerlendirme: "Tarih:\n- Uygulamayı doğru şekilde tekrar etti.\n- Eğitim amacına ulaşıldı.",
+      }),
+    ];
+
+    /* ── Ana Bileşen ── */
+    function BakimPlaniFormu() {
+      const [header, setHeader] = useState({
+        tarih: "",
+        aileAdi: "Fındık",
+        bireyin: "Havva Fındık",
+        ogrenci: "Ayşegül Parlak",
+      });
+
+      const [rows, setRows] = useState(INITIAL_ROWS);
+
+      const updateHeader = (field, val) =>
+        setHeader((h) => ({ ...h, [field]: val }));
+
+      const updateCell = useCallback((rowId, colKey, val) => {
+        setRows((prev) =>
+          prev.map((r) => (r.id === rowId ? { ...r, [colKey]: val } : r))
+        );
+      }, []);
+
+      const addRow = () => setRows((prev) => [...prev, makeRow()]);
+
+      const deleteRow = (rowId) =>
+        setRows((prev) => prev.filter((r) => r.id !== rowId));
+
+      return (
+        <div>
+          {/* ── Başlık ── */}
+          <h1 className="form-title">BAKIM PLANI FORMU</h1>
+
+          <div className="header-grid">
+            <span className="header-label">Tarih:</span>
+            <input
+              className="header-input"
+              value={header.tarih}
+              onChange={(e) => updateHeader("tarih", e.target.value)}
+            />
+
+            <span className="header-label">Aile Adı:</span>
+            <input
+              className="header-input"
+              value={header.aileAdi}
+              onChange={(e) => updateHeader("aileAdi", e.target.value)}
+            />
+
+            <span className="header-label">Birey/ Hastanın Adı Soyadı:</span>
+            <input
+              className="header-input"
+              value={header.bireyin}
+              onChange={(e) => updateHeader("bireyin", e.target.value)}
+            />
+
+            <span className="header-label">Öğrencinin Adı-Soyadı:</span>
+            <input
+              className="header-input"
+              value={header.ogrenci}
+              onChange={(e) => updateHeader("ogrenci", e.target.value)}
+            />
+          </div>
+
+          {/* ── Tablo ── */}
+          <div className="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  {COLUMNS.map((col) => (
+                    <th key={col.key}>{col.label}</th>
+                  ))}
+                  {/* Sil sütunu için boş başlık */}
+                  <th className="delete-col" />
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr key={row.id}>
+                    {COLUMNS.map((col) => (
+                      <td key={col.key}>
+                        <AutoTextarea
+                          value={row[col.key]}
+                          onChange={(val) => updateCell(row.id, col.key, val)}
+                          placeholder=""
+                        />
+                      </td>
+                    ))}
+                    <td className="delete-col">
+                      <button
+                        className="delete-btn"
+                        title="Satırı Sil"
+                        onClick={() => deleteRow(row.id)}
+                      >
+                        ✕
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* ── Aksiyon butonları ── */}
+          <div className="actions">
+            <button className="btn" onClick={addRow}>
+              + Yeni Satır Ekle
+            </button>
+            <button className="btn" onClick={() => window.print()}>
+              Yazdır / PDF
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById("root"));
+    root.render(<BakimPlaniFormu />);
+  </script>
+</body>
+</html>

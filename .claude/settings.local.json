@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm create vite@latest . -- --template react 2)",
+      "Bash(1:*)",
+      "Bash(npx create-vite@latest . --template react)"
+    ]
+  }
+}
